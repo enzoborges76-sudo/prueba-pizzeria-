@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pedidos</title>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <main class="ancho">
+    <h1>Pedidos</h1>
+
+    <form id="login" hidden>
+      <label>Correo <input id="correo" type="email" autocomplete="username" required></label>
+      <label>Contraseña <input id="contrasena" type="password" autocomplete="current-password" required></label>
+      <button>Entrar</button>
+    </form>
+
+    <section id="panel" hidden>
+      <div class="lista">
+        <table>
+          <thead><tr><th>Nombre</th><th>Gusto</th><th>Cantidad</th><th>Hora</th></tr></thead>
+          <tbody id="filas"></tbody>
+        </table>
+      </div>
+      <button id="actualizar">Actualizar</button>
+      <button id="salir">Salir</button>
+    </section>
+
+    <p id="aviso" class="aviso" role="status"></p>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script>
+    const el = id => document.getElementById(id);
+
+    // Muestra el login o el panel, según haya sesión iniciada
+    async function mostrar() {
+      const { data } = await db.auth.getSession();
+      el("login").hidden = !!data.session;
+      el("panel").hidden = !data.session;
+      el("aviso").textContent = "";
+      if (data.session) await cargar();
+    }
+
+    // Lee la tabla "pedidos" y dibuja una fila por pedido
+    async function cargar() {
+      const { data, error } = await db.from("pedidos").select("*").order("id", { ascending: false });
+      if (error) { el("aviso").textContent = "Error: " + error.message; return; }
+      el("aviso").textContent = data.length ? "" : "Todavía no hay pedidos.";
+      el("filas").replaceChildren(...data.map(p => {
+        const fila = document.createElement("tr");
+        const hora = new Date(p.creado).toLocaleString("es-UY", { dateStyle: "short", timeStyle: "short" });
+        for (const valor of [p.nombre, p.gusto, p.cantidad, hora]) {
+          fila.insertCell().textContent = valor;
+        }
+        return fila;
+      }));
+    }
+
+    el("login").addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+      const { error } = await db.auth.signInWithPassword({
+        email: el("correo").value.trim(),
+        password: el("contrasena").value
+      });
+      if (error) { el("aviso").textContent = "Correo o contraseña incorrectos."; return; }
+      el("login").reset();
+      mostrar();
+    });
+    el("actualizar").addEventListener("click", cargar);
+    el("salir").addEventListener("click", async () => {
+      await db.auth.signOut();
+      el("filas").replaceChildren();
+      mostrar();
+    });
+
+    if (conectado) mostrar();
+    else el("aviso").textContent = "Falta conectar Supabase.";
+  </script>
+</body>
+</html>

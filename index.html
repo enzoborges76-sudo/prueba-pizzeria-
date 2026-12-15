@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pizzería de prueba</title>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <main>
+    <h1>Pizzería de prueba</h1>
+    <form id="formulario">
+      <label>Nombre <input id="nombre" required maxlength="60"></label>
+      <label>Gusto
+        <select id="gusto">
+          <option>Muzzarella</option>
+          <option>Napolitana</option>
+          <option>Calabresa</option>
+        </select>
+      </label>
+      <label>Cantidad <input id="cantidad" type="number" min="1" max="20" value="1" required></label>
+      <button id="boton">Pedir</button>
+    </form>
+    <p id="aviso" class="aviso" role="status"></p>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script>
+    const el = id => document.getElementById(id);
+    if (!conectado) el("aviso").textContent = "Falta conectar Supabase.";
+
+    el("formulario").addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+      if (!conectado) return;
+      el("boton").disabled = true;
+
+      // Guarda una fila nueva en la tabla "pedidos"
+      const { error } = await db.from("pedidos").insert({
+        nombre: el("nombre").value.trim(),
+        gusto: el("gusto").value,
+        cantidad: Number(el("cantidad").value)
+      });
+
+      el("boton").disabled = false;
+      el("aviso").textContent = error ? "Error: " + error.message : "¡Pedido recibido!";
+      if (!error) el("formulario").reset();
+    });
+  </script>
+</body>
+</html>
